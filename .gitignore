@@ -1,19 +1,82 @@
+# Environment and configuration files
 .env
 .env~
 .env.bak
 .env.save
-.travis.yml
-dev-notes.md
+.env.local
+.env.production
+.env.staging
+
+# Log files
+*.log
+*.log.*
 install.log
 lemper.log
 lemper_install.log
+*.pid
+
+# Backup and temporary files
+*.bak
+*.backup
+*~
+*.tmp
+*.temp
+*.swp
+*.swo
+*.swn
+
+# SSL/TLS certificates and keys (SECURITY CRITICAL)
+*.key
+*.crt
+*.pem
+*.csr
+*.p12
+*.pfx
+*.der
+*.chain
+
+# Editor and IDE files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.vscode/
+.idea/
+*.sublime-*
+*.iml
+.project
+.settings/
+
+# Documentation and wiki
+.travis.yml
+dev-notes.md
 LEMPer.wiki
+NOTES.md
+
+# Encrypted and obfuscated files
 bin/lemper-cli-enc
 bin/lemper-cli-enc.sh
 bin/lemper-cli-enc.sh.x.c
 bin/lemperography.php
+
+# Commented out development scripts
 #lib/lemper-create.sh
 #lib/lemper-manage.sh
 scripts/install_ffmpeg.sh
 scripts/createssl.sh
 scripts/mysqltuner.pl
+
+# Build and cache directories
+.cache/
+dist/
+build/
+*.cache
+
+# Test coverage and reports
+coverage/
+*.coverage
+.coverage
+.nyc_output/
