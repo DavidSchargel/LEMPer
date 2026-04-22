@@ -84,7 +84,25 @@ sudo ./remove.sh
 
 LEMPer packed with friendly command line tool which makes your LEMPer stack administration much easier. These command line tool called Lemper CLI (lemper-cli) for creating new virtual host and managing existing LEMPer stack.
 
-#### LEMPer CLI Usage
+#### Common Commands
+
+**Add a Site:**
+```bash
+sudo lemper-cli site add -u username -d example.com -f wordpress --install-app
+```
+
+**Manage Site (SSL, Cache):**
+```bash
+sudo lemper-cli site mod --enable-ssl example.com
+sudo lemper-cli site mod --enable-fastcgi-cache example.com
+```
+
+**Manage Database:**
+```bash
+sudo lemper-cli db add -u dbuser -d dbname
+```
+
+#### Detailed Usage
 
 Here are some examples of using LEMPer CLI.
 
@@ -157,6 +175,17 @@ TinyFileManager (Web-based file manager)
 ```bash
 http://YOUR_IP_ADDRESS:8082/lcp/filemanager/
 ```
+
+## Development Conventions
+
+LEMPer follows these conventions to ensure code quality, reliability, and maintainability:
+
+* **Safe Shell Scripting:** Scripts use `set -e -o pipefail` to ensure errors are caught immediately and prevent silent failures.
+* **Root Elevation:** Most scripts include a `requires_root` check and will automatically re-run with `sudo` if needed to ensure proper permissions.
+* **Environment Management:** Global variables are loaded from `/etc/lemper/lemper.conf` (created during install) or local `.env` files for consistent configuration.
+* **Modularity:** Common logic is abstracted into `scripts/utils.sh`. Reusable modules for CLI commands are stored in `lib/` for maintainability.
+* **Validation:** Nginx configurations are validated using `nginx -t` before restarts to prevent configuration errors from bringing down services.
+* **Idempotency:** Installers check for existing installations to avoid redundant operations unless `--force` flag is used, ensuring safe re-runs.
 
 ## TODOs
 
