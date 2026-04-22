@@ -23,6 +23,11 @@ fi
 # Install Postfix Mail Transfer Agent.
 ##
 function install_postfix() {
+    if ! system_change_enabled "CHANGE_POSTFIX_DOVECOT"; then
+        skip_system_change "CHANGE_POSTFIX_DOVECOT" "Postfix installation"
+        return 0
+    fi
+
     if [[ "${AUTO_INSTALL}" == true ]]; then
         if [[ "${INSTALL_MAILER}" == true ]]; then
             DO_INSTALL_POSTFIX="y"
@@ -152,6 +157,11 @@ EOL
 # Install Dovecot
 ##
 function install_dovecot() {
+    if ! system_change_enabled "CHANGE_POSTFIX_DOVECOT"; then
+        skip_system_change "CHANGE_POSTFIX_DOVECOT" "Dovecot installation"
+        return 0
+    fi
+
     if [[ "${AUTO_INSTALL}" == true ]]; then
         if [[ "${INSTALL_MAILER}" == true ]]; then
             DO_INSTALL_DOVECOT="y"
@@ -310,6 +320,11 @@ function install_dovecot() {
 # Ref: https://www.linuxbabe.com/mail-server/setting-up-dkim-and-spf
 ##
 function install_spf_dkim() {
+    if ! system_change_enabled "CHANGE_POSTFIX_DOVECOT"; then
+        skip_system_change "CHANGE_POSTFIX_DOVECOT" "SPF/DKIM installation"
+        return 0
+    fi
+
     if [[ "${AUTO_INSTALL}" == true ]]; then
         if [[ "${INSTALL_SPFDKIM}" == true ]]; then
             DO_INSTALL_SPFDKIM="y"
@@ -495,10 +510,15 @@ EOL
 # Initialize the mail server installation.
 ##
 function init_mailer_install() {
+    if ! system_change_enabled "CHANGE_POSTFIX_DOVECOT"; then
+        skip_system_change "CHANGE_POSTFIX_DOVECOT" "Postfix/Dovecot/SPF-DKIM installation"
+        return 0
+    fi
+
     if [[ $(validate_fqdn "${SENDER_DOMAIN}") == false || "${SENDER_DOMAIN}" == "mail.example.com" || -z "${SENDER_DOMAIN}" ]]; then
         # Hostname TLD.
         #SENDER_DOMAIN=$(echo "${HOSTNAME}" | rev | cut -d "." -f1-2 | rev)
-        SENDER_DOMAIN="${SERVER_HOSTNAME}"
+        SENDER_DOMAIN="${HOSTNAME}"
     fi
 
     # Generating Let's Encrypt certificates.

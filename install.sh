@@ -199,31 +199,32 @@ if [[ "${DRYRUN}" != true ]]; then
 
     ### Recap ###
     if [[ -n "${LEMPER_PASSWORD}" ]]; then
+        EFFECTIVE_SSH_PORT=$(get_current_sshd_port)
         CREDENTIALS="
 ~~~~~~~~~~~~~~~~~~~~~~~~~o0o~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Default system information:
+Default System Information:
     Hostname : ${HOSTNAME}
     Server IP: ${SERVER_IP}
-    SSH Port : ${SSH_PORT}
+    SSH Port : ${EFFECTIVE_SSH_PORT}
 
-LEMPer Stack admin account:
+LEMPer Stack Admin Account:
     Username : ${LEMPER_USERNAME}
     Password : ${LEMPER_PASSWORD}
 
-Database administration (Adminer):
+Database Administration (Adminer):
     http://${SERVER_IP}:8082/lcp/dbadmin/
 
     MySQL root password: ${MYSQL_ROOT_PASSWORD}
 
-Mariabackup user information:
+Mariabackup User Information:
     DB Username: ${MARIABACKUP_USER}
     DB Password: ${MARIABACKUP_PASS}"
 
         if [[ "${INSTALL_POSTGRES}" == true ]]; then
             CREDENTIALS="${CREDENTIALS}
 
-PostgreSQL user information:
+PostgreSQL User Information:
     Postgres Superuser: ${POSTGRES_SUPERUSER}
 
     Postgres DB Username: ${POSTGRES_DB_USER}
@@ -233,7 +234,7 @@ PostgreSQL user information:
         if [[ "${INSTALL_MONGODB}" == true ]]; then
             CREDENTIALS="${CREDENTIALS}
 
-MongoDB test admin login:
+MongoDB Test Admin Login:
     Username    : ${MONGODB_ADMIN_USER}
     Password    : ${MONGODB_ADMIN_PASSWORD}"
         fi
@@ -248,7 +249,7 @@ Redis required password enabled:
         if [[ "${INSTALL_MEMCACHED}" == true && "${MEMCACHED_SASL}" == true ]]; then
             CREDENTIALS="${CREDENTIALS}
 
-Memcached SASL login:
+Memcached SASL Login:
     Username    : ${MEMCACHED_USERNAME}
     Password    : ${MEMCACHED_PASSWORD}"
         fi
@@ -256,7 +257,7 @@ Memcached SASL login:
         if [[ "${INSTALL_MAILER}" == true ]]; then
             CREDENTIALS="${CREDENTIALS}
 
-Default Mail service:
+Default Mail Service:
     Maildir      : /home/${LEMPER_USERNAME}/Maildir
     Sender Domain: ${SENDER_DOMAIN}
     Sender IP    : ${SERVER_IP}
@@ -267,15 +268,15 @@ Default Mail service:
     DKIM Key     : ${DKIM_KEY}
     SPF Record   : ${SPF_RECORD}
 
-    Use your default LEMPer stack admin account for Mail login."
+    Use your default LEMPer Stack admin account for Mail login."
         fi
 
         CREDENTIALS="${CREDENTIALS}
 
-File manager (TinyFileManager):
+File Manager (TinyFileManager):
     http://${SERVER_IP}:8082/lcp/filemanager/
 
-    Use your default LEMPer stack admin account for Filemanager login.
+    Use your default LEMPer Stack admin account for File Manager login.
 
 Please Save the above Credentials & Keep it Secure!
 

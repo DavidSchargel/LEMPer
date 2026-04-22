@@ -20,92 +20,118 @@ if [[ "$(type -t run)" != "function" ]]; then
 fi
 
 function init_server_optimization() {
+    local KERNEL_CHANGES_APPLIED=false
+    local SYSCTL_RELOAD_REQUIRED=false
+    local HAS_SWAP=false
+
     ### Create and enable swap ###
     if [[ "${ENABLE_SWAP}" == true ]]; then
         enable_swap
     fi
 
+    if free | awk '/^Swap:/ {exit !$2}'; then
+        HAS_SWAP=true
+    fi
+
     ### Create and enable sysctl ###
-    echo "Configure kernel optimization..."
+    if system_change_enabled "CHANGE_KERNEL"; then
+        echo "Configure kernel optimization..."
 
-    # Adjust swappiness, default Ubuntu set to 60
-    # meaning that the swap file will be used fairly often if the memory usage is
-    # around half RAM, for production servers you may need to set a lower value.
-    if [[ "${ENABLE_SWAP}" == true ]]; then
-        echo "Adjusting swappiness..."
+        # Adjust swappiness, default Ubuntu set to 60
+        # meaning that the swap file will be used fairly often if the memory usage is
+        # around half RAM, for production servers you may need to set a lower value.
+        if [[ "${HAS_SWAP}" == true ]]; then
+            echo "Adjusting swappiness..."
 
-        if [[ $(cat /proc/sys/vm/swappiness) -gt 10 ]]; then
-            if [[ ${DRYRUN} != true ]]; then
-                run sed -i "s/vm.swappiness/#vm.swappiness/" /etc/sysctl.conf
-                cat >> /etc/sysctl.conf <<EOL
+            if [[ $(cat /proc/sys/vm/swappiness) -gt 10 ]]; then
+                KERNEL_CHANGES_APPLIED=true
+                SYSCTL_RELOAD_REQUIRED=true
+
+                if [[ ${DRYRUN} != true ]]; then
+                    run sed -i "s/vm.swappiness/#vm.swappiness/" /etc/sysctl.conf
+                    cat >> /etc/sysctl.conf <<EOL
 ###################################################################
 # Custom optimization for LEMPer
 #
 vm.swappiness = 10
 EOL
 
-                run sysctl -w vm.swappiness=10
-            else
-                echo "Update swappiness value in dry run mode."
+                    run sysctl -w vm.swappiness=10
+                else
+                    echo "Update swappiness value in dry run mode."
+                fi
             fi
         fi
-    fi
 
-    # Custom kernel optimization.
-    if [[ $(cat /proc/sys/net/core/somaxconn) -lt 65535 ]]; then
-        echo "Adjusting socket connection limit..."
-        cat >> /etc/sysctl.conf <<EOL
+        # Custom kernel optimization.
+        if [[ $(cat /proc/sys/net/core/somaxconn) -lt 65535 ]]; then
+            echo "Adjusting socket connection limit..."
+            KERNEL_CHANGES_APPLIED=true
+            SYSCTL_RELOAD_REQUIRED=true
+            cat >> /etc/sysctl.conf <<EOL
 # Backlog socket tunning.
 net.core.somaxconn = 65535
 vm.overcommit_memory = 1
 
 EOL
 
-        run sysctl -w net.core.somaxconn=65535
-        run sysctl -w vm.overcommit_memory=1
-    fi
+            run sysctl -w net.core.somaxconn=65535
+            run sysctl -w vm.overcommit_memory=1
+        fi
 
-    if [[ $(cat /proc/sys/fs/file-max) -lt 200000 ]]; then
-        echo "Adjusting file limits..."
-        cat >> /etc/sysctl.conf <<EOL
+        if [[ $(cat /proc/sys/fs/file-max) -lt 200000 ]]; then
+            echo "Adjusting file limits..."
+            KERNEL_CHANGES_APPLIED=true
+            SYSCTL_RELOAD_REQUIRED=true
+            cat >> /etc/sysctl.conf <<EOL
 # Open-files handle limits.
 fs.file-max = 200000
 
 EOL
 
-        run sysctl -w fs.file-max=200000
-    fi
+            run sysctl -w fs.file-max=200000
+        fi
 
-    if [[ $(cat /proc/sys/fs/inotify/max_user_watches) -lt 65535 ]]; then
-        echo "Adjusting file inotify watchers..."
-        cat >> /etc/sysctl.conf <<EOL
+        if [[ $(cat /proc/sys/fs/inotify/max_user_watches) -lt 65535 ]]; then
+            echo "Adjusting file inotify watchers..."
+            KERNEL_CHANGES_APPLIED=true
+            SYSCTL_RELOAD_REQUIRED=true
+            cat >> /etc/sysctl.conf <<EOL
 # Open-files handle limits.
 fs.inotify.max_user_watches = 65535
 
 EOL
 
-        run sysctl -w fs.inotify.max_user_watches=65535
-    fi
-
-    if [[ ${INSTALL_REDIS} == true ]]; then
-        echo "Kernel optimization for Redis..."
-
-        #run bash -c "echo 'never' > /sys/kernel/mm/transparent_hugepage/enabled"
-
-        if [[ ! -f /etc/rc.local ]]; then
-            run touch /etc/rc.local
+            run sysctl -w fs.inotify.max_user_watches=65535
         fi
 
-        # Make the change persistent.
-        cat >> /etc/rc.local <<EOL
+        if [[ ${INSTALL_REDIS} == true ]]; then
+            echo "Kernel optimization for Redis..."
+            KERNEL_CHANGES_APPLIED=true
+
+            #run bash -c "echo 'never' > /sys/kernel/mm/transparent_hugepage/enabled"
+
+            if [[ ! -f /etc/rc.local ]]; then
+                run touch /etc/rc.local
+            fi
+
+            # Make the change persistent.
+            cat >> /etc/rc.local <<EOL
 ###################################################################
 # Custom optimization for LEMPer
 #
 #echo 'never' > /sys/kernel/mm/transparent_hugepage/enabled
 EOL
-    fi
+        fi
 
-    run sysctl -p
+        if [[ "${SYSCTL_RELOAD_REQUIRED}" == true ]]; then
+            run sysctl -p
+        elif [[ "${KERNEL_CHANGES_APPLIED}" != true ]]; then
+            info "Kernel optimization already at desired values."
+        fi
+    else
+        skip_system_change "CHANGE_KERNEL" "kernel optimization"
+    fi
 }
 
 echo "[LEMPer Stack Basic Server Optimization]"

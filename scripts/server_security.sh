@@ -25,6 +25,12 @@ fi
 function securing_ssh() {
     LEMPER_USERNAME=${LEMPER_USERNAME:-"lemper"}
     SSH_PASSWORDLESS=${SSH_PASSWORDLESS:-false}
+    SSH_HARDENING_APPLIED=false
+
+    if ! system_change_enabled "CHANGE_SSH"; then
+        skip_system_change "CHANGE_SSH" "SSH hardening"
+        return 0
+    fi
 
     if [[ "${SSH_PASSWORDLESS}" == true ]]; then
         echo "
@@ -163,6 +169,8 @@ EOL
         info "Unable to update SSH port."
     fi
 
+    SSH_HARDENING_APPLIED=true
+
     # Restart SSH service after LEMPer installation completed.
     run service sshd restart
 }
@@ -171,7 +179,7 @@ EOL
 # Install & Configure Uncomplicated Firewall (UFW).
 #
 function install_ufw() {
-    SSH_PORT=${1:-"${SSH_PORT}"}
+    local SSH_PORT=${1:-$(get_current_sshd_port)}
 
     echo "Installing Uncomplicated Firewall (UFW)..."
 
@@ -227,7 +235,7 @@ function install_ufw() {
             run ufw allow "${FTP_MIN_PORT}:${FTP_MAX_PORT}/tcp"
         fi
 
-        if [[ "${INSTALL_MAILER}" == true ]]; then
+        if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
             # Open SMTPs port.
             run ufw allow 25/tcp
             run ufw allow 465/tcp
@@ -268,7 +276,7 @@ function install_ufw() {
 # Install & Configure ConfigServer Security & Firewall (CSF).
 #
 function install_csf() {
-    SSH_PORT=${1:-"${SSH_PORT}"}
+    local SSH_PORT=${1:-$(get_current_sshd_port)}
 
     echo "Installing CSF+LFD firewall..."
 
@@ -316,7 +324,11 @@ function install_csf() {
         run sed -i 's/^TESTING\ =\ "1"/TESTING\ =\ "0"/g' /etc/csf/csf.conf
 
         # Allowed ports.
-        CSF_ALLOW_PORTS="53,80,8081,8082,8083,8443,25,465,587,110,143,993,995"
+        CSF_ALLOW_PORTS="${SSH_PORT},53,80,8081,8082,8083,8443"
+
+        if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
+            CSF_ALLOW_PORTS="${CSF_ALLOW_PORTS},25,465,587,110,143,993,995"
+        fi
 
         # Open MySQL port for remote client access.
         if [[ "${MYSQL_ALLOW_REMOTE}" == true ]]; then
@@ -385,7 +397,7 @@ function install_csf() {
 # Install & Configure Advanced Policy Firewall (APF).
 #
 function install_apf() {
-    SSH_PORT=${1:-"${SSH_PORT}"}
+    local SSH_PORT=${1:-$(get_current_sshd_port)}
     APF_VERSION=${APF_VERSION:-"1.7.6-2"}
 
     echo "Installing APF+BFD iptables firewall..."
@@ -426,6 +438,25 @@ function install_apf() {
 
         # Set ethernet interface to monitor.
         run sed -i "s/^IFACE_UNTRUSTED=\"[0-9a-zA-Z]*\"/IFACE_UNTRUSTED=\"${IFACE}\"/g" /etc/apf/conf.apf
+
+        # Allowed inbound TCP ports.
+        local APF_ALLOW_TCP_PORTS="${SSH_PORT},53,80,8081,8082,8083,8443"
+
+        if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
+            APF_ALLOW_TCP_PORTS="${APF_ALLOW_TCP_PORTS},25,465,587,110,143,993,995"
+        fi
+
+        if [[ "${MYSQL_ALLOW_REMOTE}" == true ]]; then
+            APF_ALLOW_TCP_PORTS="${APF_ALLOW_TCP_PORTS},3306"
+        fi
+
+        if [[ "${INSTALL_VSFTPD}" == true ]]; then
+            FTP_MIN_PORT=${FTP_MIN_PORT:-45000}
+            FTP_MAX_PORT=${FTP_MAX_PORT:-45099}
+            APF_ALLOW_TCP_PORTS="${APF_ALLOW_TCP_PORTS},20,21,990,${FTP_MIN_PORT}:${FTP_MAX_PORT}"
+        fi
+
+        run sed -i "s/^IG_TCP_CPORTS=\"[0-9,:]*\"/IG_TCP_CPORTS=\"${APF_ALLOW_TCP_PORTS}\"/g" /etc/apf/conf.apf
 
         # Enable fast load.
         run sed -i 's/^SET_FASTLOAD="0"/SET_FASTLOAD="1"/g' /etc/apf/conf.apf
@@ -504,6 +535,11 @@ function remove_apf() {
 # Install IP-tables based firewall.
 #
 function install_firewall() {
+    if ! system_change_enabled "CHANGE_UFW_FAIL2BAN"; then
+        skip_system_change "CHANGE_UFW_FAIL2BAN" "firewall installation"
+        return 0
+    fi
+
     echo -e "\nIPtables-based Firewall Installation\n"
     info "Do Not Run any other iptables firewall configuration script.
 Any other iptables based firewall will be removed otherwise they will conflict."
@@ -547,15 +583,18 @@ Any other iptables based firewall will be removed otherwise they will conflict."
             run apt-get install -q -y iptables
         fi
 
+        local CURRENT_SSH_PORT
+        CURRENT_SSH_PORT=$(get_current_sshd_port)
+
         case "${SELECTED_FW_CONFIGURATOR}" in
             apf)
-                install_apf "${SSH_PORT}"
+                install_apf "${CURRENT_SSH_PORT}"
             ;;
             csf)
-                install_csf "${SSH_PORT}"
+                install_csf "${CURRENT_SSH_PORT}"
             ;;
             ufw|*)
-                install_ufw "${SSH_PORT}"
+                install_ufw "${CURRENT_SSH_PORT}"
             ;;
         esac
     else
@@ -567,6 +606,22 @@ Any other iptables based firewall will be removed otherwise they will conflict."
 # Initialize server security.
 #
 function init_secure_server() {
+    local SSH_CHANGES_ENABLED=false
+    local FIREWALL_CHANGES_ENABLED=false
+
+    if system_change_enabled "CHANGE_SSH"; then
+        SSH_CHANGES_ENABLED=true
+    fi
+
+    if system_change_enabled "CHANGE_UFW_FAIL2BAN"; then
+        FIREWALL_CHANGES_ENABLED=true
+    fi
+
+    if [[ "${SSH_CHANGES_ENABLED}" != true && "${FIREWALL_CHANGES_ENABLED}" != true ]]; then
+        info "Skipping basic server security because CHANGE_SSH=false and CHANGE_UFW_FAIL2BAN=false."
+        return 0
+    fi
+
     if [[ "${AUTO_INSTALL}" == true ]]; then
         DO_SECURE_SERVER="y"
     else
@@ -576,10 +631,19 @@ function init_secure_server() {
     fi
 
     if [[ "${DO_SECURE_SERVER}" == Y* || "${DO_SECURE_SERVER}" == y* ]]; then
-        securing_ssh "$@"
-        install_firewall "$@"
+        if [[ "${SSH_CHANGES_ENABLED}" == true ]]; then
+            securing_ssh "$@"
+        else
+            skip_system_change "CHANGE_SSH" "SSH hardening"
+        fi
 
-        if [[ ${SSH_PORT} -ne 22 ]]; then
+        if [[ "${FIREWALL_CHANGES_ENABLED}" == true ]]; then
+            install_firewall "$@"
+        else
+            skip_system_change "CHANGE_UFW_FAIL2BAN" "firewall installation"
+        fi
+
+        if [[ "${SSH_HARDENING_APPLIED:-false}" == true && "${SSH_PORT:-22}" != 22 ]]; then
             echo -e "\nYou're running SSH server with modified configuration, restart to apply your changes.
 use this command: service ssh restart"
         fi

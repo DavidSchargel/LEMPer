@@ -57,6 +57,11 @@ fi
 function install_python_from_source() {
     local PYTHON_VERSION=${1}
 
+    if ! system_change_enabled "CHANGE_PYTHON"; then
+        skip_system_change "CHANGE_PYTHON" "Python installation"
+        return 0
+    fi
+
     if [[ -z "${PYTHON_VERSION}" ]]; then
         PYTHON_VERSION=${DEFAULT_PYTHON_VERSION:-"3.13.0"}
     fi
@@ -85,47 +90,51 @@ function install_python_from_source() {
 }
 
 # Install Python 3
-echo "Installing Python 3 package..."
+if system_change_enabled "CHANGE_PYTHON"; then
+    echo "Installing Python 3 package..."
 
-case "${DISTRIB_NAME}" in
-    debian)
-        case "${RELEASE_NAME}" in
-            bookworm)
-                run apt-get install -q -y python3-launchpadlib python3-pip python3-venv && \
-                run update-alternatives --install /usr/bin/python python "$(command -v python3)" 3 && \
-                run update-alternatives --set python /usr/bin/python3
-            ;;
-            buster | bullseye)
-                # Install Python 3 from source.
-                install_python_from_source "3.13.0"
-            ;;
-            *)
-                fail "Unable to install Python dependencies, this GNU/Linux distribution is not supported."
-            ;;
-        esac
-    ;;
-    ubuntu)
-        # Install Python
-        # python3.7 will be dropped on next Certbot release
-        # deadsnake ppa only support Focal, Jammy & Noble
-        case "${RELEASE_NAME}" in
-            noble | focal | jammy)
-                run add-apt-repository ppa:deadsnakes/ppa -y && \
-                run apt-get update -q -y && \
-                run apt-get install -q -y python3.13 python3.13-dev python3.13-venv && \
-                run update-alternatives --install /usr/bin/python python "$(command -v python3.13)" 313 && \
-                run update-alternatives --set python /usr/bin/python3.13
-            ;;
-            bionic)
-                # Install Python 3 from source.
-                install_python_from_source "3.13.0"
-            ;;
-            *)
-                fail "Unable to install Python dependencies, this GNU/Linux distribution is not supported."
-            ;;
-        esac
-    ;;
-esac
+    case "${DISTRIB_NAME}" in
+        debian)
+            case "${RELEASE_NAME}" in
+                bookworm)
+                    run apt-get install -q -y python3-launchpadlib python3-pip python3-venv && \
+                    run update-alternatives --install /usr/bin/python python "$(command -v python3)" 3 && \
+                    run update-alternatives --set python /usr/bin/python3
+                ;;
+                buster | bullseye)
+                    # Install Python 3 from source.
+                    install_python_from_source "3.13.0"
+                ;;
+                *)
+                    fail "Unable to install Python dependencies, this GNU/Linux distribution is not supported."
+                ;;
+            esac
+        ;;
+        ubuntu)
+            # Install Python
+            # python3.7 will be dropped on next Certbot release
+            # deadsnake ppa only support Focal, Jammy & Noble
+            case "${RELEASE_NAME}" in
+                noble | focal | jammy)
+                    run add-apt-repository ppa:deadsnakes/ppa -y && \
+                    run apt-get update -q -y && \
+                    run apt-get install -q -y python3.13 python3.13-dev python3.13-venv && \
+                    run update-alternatives --install /usr/bin/python python "$(command -v python3.13)" 313 && \
+                    run update-alternatives --set python /usr/bin/python3.13
+                ;;
+                bionic)
+                    # Install Python 3 from source.
+                    install_python_from_source "3.13.0"
+                ;;
+                *)
+                    fail "Unable to install Python dependencies, this GNU/Linux distribution is not supported."
+                ;;
+            esac
+        ;;
+    esac
+else
+    skip_system_change "CHANGE_PYTHON" "Python installation"
+fi
 
 # Self-signed OpenSSL cert config.
 echo "Add self-signed SSL config".
@@ -135,26 +144,30 @@ run cp -f etc/openssl/csr.conf /etc/lemper/ssl/csr.conf && \
 run cp -f etc/openssl/cert.conf /etc/lemper/ssl/cert.conf
 
 # Update locale config.
-echo "Reconfigure locale..."
+if system_change_enabled "CHANGE_LOCALE_TIMEZONE"; then
+    echo "Reconfigure locale..."
 
-run locale-gen --purge en_US.UTF-8 id_ID.UTF-8
+    run locale-gen --purge en_US.UTF-8 id_ID.UTF-8
 
-# Attended locales reconfiguration causing Terraform provisioning stuck.
-if [[ "${AUTO_INSTALL}" != true ]]; then
-    run dpkg-reconfigure locales
-fi
+    # Attended locales reconfiguration causing Terraform provisioning stuck.
+    if [[ "${AUTO_INSTALL}" != true ]]; then
+        run dpkg-reconfigure locales
+    fi
 
-# Configure server clock.
-echo "Reconfigure server clock..."
+    # Configure server clock.
+    echo "Reconfigure server clock..."
 
-# Reconfigure timezone.
-if [[ -n ${TIMEZONE} && ${TIMEZONE} != "none" ]]; then
-    run bash -c "echo '${TIMEZONE}' > /etc/timezone"
-    run rm -f /etc/localtime
-    run dpkg-reconfigure -f noninteractive tzdata
+    # Reconfigure timezone.
+    if [[ -n ${TIMEZONE} && ${TIMEZONE} != "none" ]]; then
+        run bash -c "echo '${TIMEZONE}' > /etc/timezone"
+        run rm -f /etc/localtime
+        run dpkg-reconfigure -f noninteractive tzdata
 
-    # Save config.
-    save_config "TIMEZONE=${TIMEZONE}"
+        # Save config.
+        save_config "TIMEZONE=${TIMEZONE}"
+    fi
+else
+    skip_system_change "CHANGE_LOCALE_TIMEZONE" "locale and timezone configuration"
 fi
 
 success "Required packages installation completed..."

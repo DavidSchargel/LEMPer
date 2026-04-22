@@ -195,13 +195,14 @@ function lemper_install() {
 
         ### Recap ###
         if [[ -n "${LEMPER_PASSWORD}" ]]; then
+            EFFECTIVE_SSH_PORT=$(get_current_sshd_port)
             CREDENTIALS="
 ~~~~~~~~~~~~~~~~~~~~~~~~~o0o~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Default System Information:
     Hostname : ${HOSTNAME}
     Server IP: ${SERVER_IP}
-    SSH Port : ${SSH_PORT}
+    SSH Port : ${EFFECTIVE_SSH_PORT}
 
 LEMPer Stack Admin Account:
     Username : ${LEMPER_USERNAME}
@@ -212,18 +213,18 @@ Database Administration (Adminer):
 
     MySQL root password: ${MYSQL_ROOT_PASSWORD}
 
-Mariabackup user information:
+Mariabackup User Information:
     DB Username: ${MARIABACKUP_USER}
     DB Password: ${MARIABACKUP_PASS}"
 
             if [[ "${INSTALL_POSTGRES}" == true ]]; then
                 CREDENTIALS="${CREDENTIALS}
 
-PostgreSQL user information:
-    Default Postgres User: ${POSTGRES_SUPERUSER}
+PostgreSQL User Information:
+    Postgres Superuser: ${POSTGRES_SUPERUSER}
 
-    PostgresSQL DB Username: ${POSTGRES_DB_USER}
-    PostgresSQL DB Password: ${POSTGRES_DB_PASS}"
+    Postgres DB Username: ${POSTGRES_DB_USER}
+    Postgres DB Password: ${POSTGRES_DB_PASS}"
             fi
 
             if [[ "${INSTALL_MONGODB}" == true ]]; then
@@ -268,10 +269,10 @@ Default Mail Service:
 
             CREDENTIALS="${CREDENTIALS}
 
-File manager (TinyFileManager):
+File Manager (TinyFileManager):
     http://${SERVER_IP}:8082/lcp/filemanager/
 
-    Use your default LEMPer stack admin account for Filemanager login.
+    Use your default LEMPer Stack admin account for File Manager login.
 
 Please Save the above Credentials & Keep it Secure!
 

@@ -25,6 +25,11 @@ fi
 function init_fail2ban_install() {
     local SELECTED_INSTALLER=""
 
+    if ! system_change_enabled "CHANGE_UFW_FAIL2BAN"; then
+        skip_system_change "CHANGE_UFW_FAIL2BAN" "Fail2ban installation"
+        return 0
+    fi
+
     if [[ "${AUTO_INSTALL}" == true ]]; then
         if [[ "${INSTALL_FAIL2BAN}" == true ]]; then
             DO_INSTALL_FAIL2BAN="y"
@@ -64,8 +69,9 @@ function init_fail2ban_install() {
                     FAIL2BAN_VERSION="master"
                 fi
 
-                local CURRENT_DIR && \
+                local CURRENT_DIR PYTHON_VENV_BIN && \
                 CURRENT_DIR=$(pwd)
+                PYTHON_VENV_BIN=$(resolve_python_venv_bin "fail2ban")
                 run cd "${BUILD_DIR}" || return 1
 
                 # Install from source
@@ -78,7 +84,7 @@ function init_fail2ban_install() {
                     run cd fail2ban-*/ || return
 
                     # Convert to Python3 codebase
-                    run python -m venv /opt/fail2ban/ && \
+                    run "${PYTHON_VENV_BIN}" -m venv /opt/fail2ban/ && \
                     run /opt/fail2ban/bin/pip install --upgrade pip setuptools cffi 2to3 && \
                     run ln -sf /opt/fail2ban/bin/2to3 /usr/local/bin/2to3 && \
                     run ./fail2ban-2to3 && \
@@ -100,7 +106,7 @@ function init_fail2ban_install() {
         echo "Configuring Fail2ban..."
 
         if [[ "${DRYRUN}" != true ]]; then
-            SSH_PORT=${SSH_PORT:-22}
+            SSH_PORT=$(get_current_sshd_port)
 
             # Add custom filter.
             run cp -fr etc/fail2ban/filter.d/*.conf /etc/fail2ban/filter.d/
@@ -130,7 +136,7 @@ maxretry = 3
 EOL
 
             # Enable jail for Postfix & Dovecot
-            if [[ "${INSTALL_MAILER}" == true ]]; then
+            if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
                 cat >> /etc/fail2ban/jail.local <<EOL
 [postfix]
 enabled = true
@@ -176,7 +182,9 @@ echo "[Fail2ban Installation]"
 
 # Start running things from a call at the end so if this script is executed
 # after a partial download it doesn't do anything.
-if [[ -n $(command -v fail2ban-server) && "${FORCE_INSTALL}" != true ]]; then
+if ! system_change_enabled "CHANGE_UFW_FAIL2BAN"; then
+    init_fail2ban_install "$@"
+elif [[ -n $(command -v fail2ban-server) && "${FORCE_INSTALL}" != true ]]; then
     info "Fail2ban already exists, installation skipped."
 else
     init_fail2ban_install "$@"

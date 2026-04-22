@@ -40,6 +40,16 @@ DRYRUN=${DRYRUN:-true}
 # Init timezone, set default to UTC.
 TIMEZONE=${TIMEZONE:-"UTC"}
 
+# System-level change guards default to opt-out.
+CHANGE_SSH=${CHANGE_SSH:-false}
+CHANGE_POSTFIX_DOVECOT=${CHANGE_POSTFIX_DOVECOT:-false}
+CHANGE_UFW_FAIL2BAN=${CHANGE_UFW_FAIL2BAN:-false}
+CHANGE_PYTHON=${CHANGE_PYTHON:-false}
+CHANGE_LOCALE_TIMEZONE=${CHANGE_LOCALE_TIMEZONE:-false}
+CHANGE_HOSTNAME=${CHANGE_HOSTNAME:-false}
+CHANGE_SWAP=${CHANGE_SWAP:-false}
+CHANGE_KERNEL=${CHANGE_KERNEL:-false}
+
 # Set default color decorator.
 RED=31
 GREEN=32
@@ -133,6 +143,51 @@ function run() {
             exit 1
         fi
     fi
+}
+
+function system_change_enabled() {
+	local FLAG_NAME="${1}"
+	local FLAG_VALUE="${!FLAG_NAME:-false}"
+	[[ "${FLAG_VALUE}" == true ]]
+}
+
+function skip_system_change() {
+	local FLAG_NAME="${1}"
+	local LABEL="${2}"
+	info "Skipping ${LABEL} because ${FLAG_NAME}=false."
+}
+
+function resolve_python_venv_bin() {
+	local CONTEXT_LABEL="${1:-this step}"
+	local PYTHON_BIN=""
+
+	if command -v python >/dev/null 2>&1 && python -c 'import venv' >/dev/null 2>&1; then
+		PYTHON_BIN="python"
+	elif command -v python3 >/dev/null 2>&1 && python3 -c 'import venv' >/dev/null 2>&1; then
+		PYTHON_BIN="python3"
+	else
+		fail "No venv-capable Python interpreter is available for ${CONTEXT_LABEL}. CHANGE_PYTHON=false prevents installer-managed Python setup. Set CHANGE_PYTHON=true or preinstall a Python interpreter with the venv module."
+	fi
+
+	echo "${PYTHON_BIN}"
+}
+
+function get_current_sshd_port() {
+	local SSHD_CONFIG="/etc/ssh/sshd_config"
+	local CURRENT_PORT=""
+
+	if command -v sshd >/dev/null 2>&1; then
+		CURRENT_PORT=$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2; exit }')
+	fi
+
+	if [[ -z "${CURRENT_PORT}" && -r "${SSHD_CONFIG}" ]]; then
+		CURRENT_PORT=$(awk '
+			/^[[:space:]]*#/ { next }
+			$1 == "Port" { print $2 }
+		' "${SSHD_CONFIG}" | tail -n 1)
+	fi
+
+	echo "${CURRENT_PORT:-22}"
 }
 
 # Check if RedHat package (.rpm) is installed.
@@ -589,20 +644,28 @@ function preflight_system_check() {
     SERVER_IP=${SERVER_IP:-$(get_ip_public)}
     SERVER_IP_LOCAL=$(get_ip_private)
 
-    # Set server hostname.
+	# Set effective hostname for LEMPer services.
+	export HOSTNAME && \
+	HOSTNAME=${SERVER_HOSTNAME:-$(hostname)}
+
+	# Apply system hostname changes only when explicitly enabled.
     if [[ -n "${SERVER_HOSTNAME}" ]]; then
-        run hostname "${SERVER_HOSTNAME}" && \
-        run bash -c "echo '${SERVER_HOSTNAME}' > /etc/hostname"
+		local ESCAPED_SERVER_HOSTNAME && \
+		ESCAPED_SERVER_HOSTNAME=$(printf '%s\n' "${SERVER_HOSTNAME}" | sed 's/[][\\/.^$*+?(){}|]/\\&/g')
 
-        if grep -q "${SERVER_HOSTNAME}" /etc/hosts; then
-            run sed -i".bak" "/${SERVER_HOSTNAME}/d" /etc/hosts
-            run bash -c "echo -e '${SERVER_IP}\t${SERVER_HOSTNAME}' >> /etc/hosts"
+		if system_change_enabled "CHANGE_HOSTNAME"; then
+			run hostname "${SERVER_HOSTNAME}" && \
+			run bash -c "echo '${SERVER_HOSTNAME}' > /etc/hostname"
+
+			if grep -Fq -- "${SERVER_HOSTNAME}" /etc/hosts; then
+				run sed -i".bak" "/${ESCAPED_SERVER_HOSTNAME}/d" /etc/hosts
+				run bash -c "echo -e '${SERVER_IP}\t${SERVER_HOSTNAME}' >> /etc/hosts"
+			else
+				run bash -c "echo -e '\n# LEMPer local hosts\n${SERVER_IP}\t${SERVER_HOSTNAME}' >> /etc/hosts"
+			fi
         else
-            run bash -c "echo -e '\n# LEMPer local hosts\n${SERVER_IP}\t${SERVER_HOSTNAME}' >> /etc/hosts"
+			skip_system_change "CHANGE_HOSTNAME" "system hostname changes"
         fi
-
-        export HOSTNAME && \
-        HOSTNAME=${SERVER_HOSTNAME:-$(hostname)}
     fi
 
     # Validate server's hostname for production stack.
@@ -713,6 +776,11 @@ function remove_swap() {
 
 # Enable swap.
 function enable_swap() {
+	if ! system_change_enabled "CHANGE_SWAP"; then
+		skip_system_change "CHANGE_SWAP" "swap creation and enablement"
+		return 0
+	fi
+
     echo "Checking swap..."
 
     if free | awk '/^Swap:/ {exit !$2}'; then
@@ -774,7 +842,8 @@ function create_account() {
             fi
 
             # Save config.
-            save_config -e "ENVIRONMENT=${ENVIRONMENT}\nHOSTNAME=${HOSTNAME}\nSERVER_IP=${SERVER_IP}\nSERVER_SSH_PORT=${SSH_PORT}"
+			local CURRENT_SSH_PORT && CURRENT_SSH_PORT=$(get_current_sshd_port)
+			save_config -e "ENVIRONMENT=${ENVIRONMENT}\nHOSTNAME=${HOSTNAME}\nSERVER_IP=${SERVER_IP}\nSERVER_SSH_PORT=${CURRENT_SSH_PORT}"
             save_config -e "LEMPER_USERNAME=${LEMPER_USERNAME}\nLEMPER_PASSWORD=${LEMPER_PASSWORD}\nLEMPER_ADMIN_EMAIL=${LEMPER_ADMIN_EMAIL}"
 
             # Save data to log file.

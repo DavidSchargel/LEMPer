@@ -95,7 +95,10 @@ function init_certbotle_install() {
 # Install Python Venv for Certbot.
 ##
 function install_certbot_pip() {
-    run python -m venv /opt/certbot/ && \
+    local PYTHON_BIN=""
+    PYTHON_BIN=$(resolve_python_venv_bin "certbot")
+
+    run "${PYTHON_BIN}" -m venv /opt/certbot/ && \
     run /opt/certbot/bin/pip install --upgrade pip setuptools cffi && \
     run /opt/certbot/bin/pip install --upgrade certbot certbot-nginx && \
     run ln -sf /opt/certbot/bin/certbot /usr/bin/certbot
