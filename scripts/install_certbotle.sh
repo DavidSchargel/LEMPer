@@ -109,28 +109,38 @@ function install_certbot_pip() {
 # Add Certbot auto renew command to cronjob.
 ##
 function add_certbot_cron() {
-    export EDITOR=nano
-    CRONCMD='0 */6 * * * /usr/bin/certbot renew --quiet --renew-hook "/usr/sbin/service nginx reload -s"'
-    touch lemper.cron
-    crontab -u root lemper.cron
-    crontab -l > lemper.cron
+    local CRON_FILE=""
+    local CRONCMD='0 */6 * * * /usr/bin/certbot renew --quiet --deploy-hook "/bin/systemctl reload nginx.service"'
 
-    if ! grep -qwE "/usr/bin/certbot\ renew" lemper.cron; then
-        cat >> lemper.cron <<EOL
+    if [[ "${DRYRUN:-false}" == true ]]; then
+        info "Skipping Certbot auto-renew cron installation in dry run mode."
+        return 0
+    fi
+
+    CRON_FILE=$(mktemp /tmp/lemper-certbot-cron.XXXXXX)
+
+    if ! crontab -l > "${CRON_FILE}" 2>/dev/null; then
+        : > "${CRON_FILE}"
+    fi
+
+    if ! grep -qwE "/usr/bin/certbot\\ renew" "${CRON_FILE}"; then
+        cat >> "${CRON_FILE}" <<EOL
 # LEMPer Cronjob
 # Certbot Auto-renew Let's Encrypt certificates.
 SHELL=/bin/bash
-PATH=PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 MAILTO=root
 
 ${CRONCMD}
 EOL
 
-        crontab lemper.cron
-        rm -f lemper.cron
+        run crontab "${CRON_FILE}"
+        success "Certbot auto-renew cron entry installed."
     else
-        info "Certbot auto-renew command added to cronjob in dry run mode."
+        info "Certbot auto-renew cron entry already exists."
     fi
+
+    run rm -f "${CRON_FILE}"
 }
 
 ##
