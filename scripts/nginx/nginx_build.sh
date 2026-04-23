@@ -209,16 +209,19 @@ function install_nginx_from_repo() {
 
     echo "Installing Nginx from ${REPO_SOURCE} repository..."
 
-    # Get extra module packages for this repo
-    local EXTRA_PKGS
-    EXTRA_PKGS=$(get_repo_extra_module_packages "${REPO_SOURCE}")
+    if [[ -n "${NGINX_PKGS[*]}" ]]; then
+        if "${NGINX_EXTRA_MODULES:-false}"; then
+            echo "Checking for extra modules..."
+            get_repo_extra_module_packages "${REPO_SOURCE}"
+        fi
 
-    # Install nginx and modules
-    if [[ -n "${EXTRA_PKGS}" ]]; then
-        # shellcheck disable=SC2086
-        run apt-get install -q -y "${NGINX_PKGS[@]}" ${EXTRA_PKGS}
-    else
-        run apt-get install -q -y "${NGINX_PKGS[@]}"
+        if [[ ${#EXTRA_MODULE_PKGS[@]} -gt 0 ]]; then
+            echo "Installing Nginx with ${#EXTRA_MODULE_PKGS[@]} extra module packages..."
+            run apt-get install -q -y "${NGINX_PKGS[@]}" "${EXTRA_MODULE_PKGS[@]}"
+        else
+            echo "Installing Nginx (no extra modules)..."
+            run apt-get install -q -y "${NGINX_PKGS[@]}"
+        fi
     fi
 
     success "Nginx installed from repository successfully!"

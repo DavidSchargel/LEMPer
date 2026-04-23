@@ -44,7 +44,7 @@ function generate_letsencrypt_cert() {
 
     if [[ ! -e "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]]; then
         run certbot certonly --standalone --agree-tos --preferred-challenges http \
-            --webroot-path=/usr/share/nginx/html -d "${DOMAIN}"
+            -d "${DOMAIN}"
     fi
 
     HOSTNAME_CERT_PATH="/etc/letsencrypt/live/${DOMAIN}"
@@ -64,7 +64,7 @@ function generate_selfsigned_cert() {
     echo "Generating self-signed certificate for ${DOMAIN}..."
 
     # Ensure SSL directory exists
-    [[ ! -d "/etc/lemper/ssl/${DOMAIN}" ]] && mkdir -p "/etc/lemper/ssl/${DOMAIN}"
+    [[ ! -d "/etc/lemper/ssl/${DOMAIN}" ]] && run mkdir -p "/etc/lemper/ssl/${DOMAIN}"
 
     # Update certificate configuration files
     run sed -i "s|^CN\ =\ .*|CN\ =\ ${DOMAIN}|g" /etc/lemper/ssl/ca.conf
@@ -94,8 +94,13 @@ function generate_selfsigned_cert() {
         -extfile /etc/lemper/ssl/cert.conf
 
     # Create fullchain (cert + CA)
-    run cat "/etc/lemper/ssl/${DOMAIN}/cert.pem" /etc/lemper/ssl/lemperCA.crt > \
-        "/etc/lemper/ssl/${DOMAIN}/fullchain.pem"
+    run bash -c "cat '/etc/lemper/ssl/${DOMAIN}/cert.pem' /etc/lemper/ssl/lemperCA.crt > '/etc/lemper/ssl/${DOMAIN}/fullchain.pem'"
+
+    if [[ "${DRYRUN:-false}" == true ]]; then
+        HOSTNAME_CERT_PATH="/etc/lemper/ssl/${DOMAIN}"
+        info "Self-signed SSL certificate generated in dry run mode."
+        return 0
+    fi
 
     if [[ -f "/etc/lemper/ssl/${DOMAIN}/cert.pem" ]]; then
         HOSTNAME_CERT_PATH="/etc/lemper/ssl/${DOMAIN}"
