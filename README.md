@@ -82,6 +82,10 @@ The default user is set to `www-user` instead of `lemper`.
   - [phpMemcachedAdmin](https://github.com/elijaa/phpmemcachedadmin) web-based Memcached manager.
   - [TinyFileManager](https://github.com/joglomedia/tinyfilemanager) alternative web-based filemanager (Experimental).
 
+## HTTP/3 Support
+
+**HTTP/3 is not enabled by default.** Requires building Nginx from source with a QUIC-enabled SSL library (QuicTLS, LibreSSL 3.9.2+, or BoringSSL), plus manual vhost configuration and firewall allowing UDP port 443.
+
 ## Setting Up
 
 - Ensure that you have git installed.
