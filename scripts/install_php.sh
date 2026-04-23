@@ -284,6 +284,14 @@ function optimize_php_fpm() {
         PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
+    local OPCACHE_VALIDATE_TIMESTAMPS="1"
+    local OPCACHE_REVALIDATE_FREQ="1"
+
+    if [[ "${ENVIRONMENT:-development}" == prod* ]]; then
+        OPCACHE_VALIDATE_TIMESTAMPS="0"
+        OPCACHE_REVALIDATE_FREQ="0"
+    fi
+
     echo "Optimizing PHP ${PHPv} & FPM configuration..."
 
     if [[ ! -d "/etc/php/${PHPv}/fpm" ]]; then
@@ -309,8 +317,8 @@ opcache.memory_consumption=256
 opcache.interned_strings_buffer=32
 opcache.max_accelerated_files=60000
 opcache.max_wasted_percentage=5
-opcache.validate_timestamps=0
-opcache.revalidate_freq=0
+opcache.validate_timestamps=${OPCACHE_VALIDATE_TIMESTAMPS}
+opcache.revalidate_freq=${OPCACHE_REVALIDATE_FREQ}
 opcache.save_comments=1
 opcache.jit=tracing
 opcache.jit_buffer_size=128M
@@ -321,6 +329,11 @@ EOL
             info "PHP opcache optimized in dry run mode."
         fi
     fi
+
+    run sed -i \
+        -e "s/^opcache\\.validate_timestamps=.*/opcache.validate_timestamps=${OPCACHE_VALIDATE_TIMESTAMPS}/" \
+        -e "s/^opcache\\.revalidate_freq=.*/opcache.revalidate_freq=${OPCACHE_REVALIDATE_FREQ}/" \
+        "/etc/php/${PHPv}/fpm/php.ini"
 
     # Copy the optimized-version of php-fpm config file.
     if [[ -f "etc/php/${PHPv}/fpm/php-fpm.conf" ]]; then
@@ -432,6 +445,23 @@ EOL
     # Copy the optimized-version of php fpm default lemper pool.
     local POOLNAME=${LEMPER_USERNAME:-"lemper"}
 
+    local PM_MAX_CHILDREN="100"
+    local PM_START_SERVERS="20"
+    local PM_MIN_SPARE_SERVERS="10"
+    local PM_MAX_SPARE_SERVERS="20"
+    local PM_MAX_REQUESTS="1000"
+    local PM_BASELINE_COMMENT="modern PHP applications"
+
+    if [[ "${PHPv}" == "8.4" ]]; then
+        # Keep these 8.4 values aligned with etc/php/8.4/fpm/pool.d/www.conf and lemper.conf.
+        PM_MAX_CHILDREN="16"
+        PM_START_SERVERS="4"
+        PM_MIN_SPARE_SERVERS="2"
+        PM_MAX_SPARE_SERVERS="6"
+        PM_MAX_REQUESTS="500"
+        PM_BASELINE_COMMENT="4 GB hosts"
+    fi
+
     if [[ "${POOLNAME}" == "lemper" && -f "etc/php/${PHPv}/fpm/pool.d/lemper.conf" ]]; then
         run cp -f "etc/php/${PHPv}/fpm/pool.d/lemper.conf" "/etc/php/${PHPv}/fpm/pool.d/${POOLNAME}.conf"
 
@@ -457,13 +487,13 @@ listen.group = www-data
 listen.mode = 0660
 ;listen.allowed_clients = 127.1.0.1
 
-; Custom PHP-FPM optimization baseline for modern PHP applications.
+; Custom PHP-FPM optimization baseline for ${PM_BASELINE_COMMENT}.
 pm = dynamic
-pm.max_children = 100
-pm.start_servers = 20
-pm.min_spare_servers = 10
-pm.max_spare_servers = 20
-pm.max_requests = 1000
+pm.max_children = ${PM_MAX_CHILDREN}
+pm.start_servers = ${PM_START_SERVERS}
+pm.min_spare_servers = ${PM_MIN_SPARE_SERVERS}
+pm.max_spare_servers = ${PM_MAX_SPARE_SERVERS}
+pm.max_requests = ${PM_MAX_REQUESTS}
 
 pm.status_path = /php-fpm_status
 ping.path = /php-fpm_ping

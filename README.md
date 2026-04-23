@@ -32,6 +32,27 @@ The default baseline is now aligned to a modern PHP app stack:
 - **Database:** **MariaDB 11.4+** by default, with generated InnoDB tuning aimed at high buffer-pool usage on dedicated app hosts.
 - **Redis:** stable Redis repository install, used by default for PHP session storage once Redis is installed.
 
+### PHP-FPM sizing quick start (PHP 8.4)
+
+Use this as a starting rule of thumb: reserve about **25–35% RAM** for OS + Nginx + MariaDB + Redis, then size PHP-FPM from the remaining memory. A practical first pass is:
+
+- `pm = dynamic`
+- `pm.max_children ≈ PHP RAM budget / ~80 MB per worker`
+- `pm.start_servers ≈ 25% of max_children`
+- `pm.min_spare_servers ≈ 15% of max_children`
+- `pm.max_spare_servers ≈ 35% of max_children`
+
+Example starting points (tune from real usage, not as fixed guarantees):
+LEMPer's shipped PHP 8.4 defaults match the 4 GB row below (`pm.max_requests = 500`).
+These values assume one active PHP-FPM pool; if you run multiple pools on the same host, size each pool more conservatively.
+
+| Host RAM | `pm.max_children` | `pm.start_servers` | `pm.min_spare_servers` | `pm.max_spare_servers` |
+| --- | ---: | ---: | ---: | ---: |
+| 2 GB | 8 | 2 | 1 | 3 |
+| 4 GB | 16 | 4 | 2 | 6 |
+| 8 GB | 32 | 8 | 4 | 12 |
+| 16 GB | 64 | 16 | 8 | 24 |
+
 ### Default user: www-user
 
 The default user is set to `www-user` instead of `lemper`.
