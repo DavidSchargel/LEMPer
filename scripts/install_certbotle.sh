@@ -96,6 +96,7 @@ function init_certbotle_install() {
 ##
 function install_certbot_pip() {
     local PYTHON_BIN=""
+    ensure_python_venv_runtime "certbot"
     PYTHON_BIN=$(resolve_python_venv_bin "certbot")
 
     run "${PYTHON_BIN}" -m venv /opt/certbot/ && \

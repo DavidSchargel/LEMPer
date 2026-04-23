@@ -235,7 +235,7 @@ function install_ufw() {
             run ufw allow "${FTP_MIN_PORT}:${FTP_MAX_PORT}/tcp"
         fi
 
-        if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
+        if mail_security_integration_enabled; then
             # Open SMTPs port.
             run ufw allow 25/tcp
             run ufw allow 465/tcp
@@ -326,7 +326,7 @@ function install_csf() {
         # Allowed ports.
         CSF_ALLOW_PORTS="${SSH_PORT},53,80,8081,8082,8083,8443"
 
-        if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
+        if mail_security_integration_enabled; then
             CSF_ALLOW_PORTS="${CSF_ALLOW_PORTS},25,465,587,110,143,993,995"
         fi
 
@@ -442,7 +442,7 @@ function install_apf() {
         # Allowed inbound TCP ports.
         local APF_ALLOW_TCP_PORTS="${SSH_PORT},53,80,8081,8082,8083,8443"
 
-        if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
+        if mail_security_integration_enabled; then
             APF_ALLOW_TCP_PORTS="${APF_ALLOW_TCP_PORTS},25,465,587,110,143,993,995"
         fi
 

@@ -250,7 +250,7 @@ Memcached SASL Login:
     Password    : ${MEMCACHED_PASSWORD}"
             fi
 
-            if [[ "${INSTALL_MAILER}" == true ]]; then
+            if mail_services_managed_by_lemper; then
                 CREDENTIALS="${CREDENTIALS}
 
 Default Mail Service:

@@ -18,14 +18,9 @@ LEMPer stands for Linux, Engine-X (Nginx), MariaDB and PHP installer written in 
 </p>
 
 ## David's Additions
-Modifications assume that the following things were done outside of this system:
-- Server setup
-- Server hardening
-- Robust SSH
-- UFW firewall and Fail2Ban
-- Postfix/Dovecot
-- Python updates
-- Locale & Timezone
+Current defaults are intentionally conservative and assume a fresh install may already have some system-level concerns handled outside LEMPer.
+
+- SSH hardening, firewall/Fail2ban, Postfix/Dovecot management, Python version management, locale/timezone changes, hostname changes, swap creation, and kernel tuning are skipped unless explicitly enabled. System-level mutations are opt-in via `CHANGE_*` flags.
 
 ### Default user: www-user
 

@@ -71,6 +71,7 @@ function init_fail2ban_install() {
 
                 local CURRENT_DIR PYTHON_VENV_BIN && \
                 CURRENT_DIR=$(pwd)
+                ensure_python_venv_runtime "fail2ban"
                 PYTHON_VENV_BIN=$(resolve_python_venv_bin "fail2ban")
                 run cd "${BUILD_DIR}" || return 1
 
@@ -135,8 +136,8 @@ maxretry = 3
 
 EOL
 
-            # Enable jail for Postfix & Dovecot
-            if [[ "${INSTALL_MAILER}" == true && "${CHANGE_POSTFIX_DOVECOT}" == true ]]; then
+            # Enable mail jails when LEMPer manages mail services or mail security integration is enabled.
+            if mail_security_integration_enabled; then
                 cat >> /etc/fail2ban/jail.local <<EOL
 [postfix]
 enabled = true

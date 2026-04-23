@@ -43,6 +43,7 @@ TIMEZONE=${TIMEZONE:-"UTC"}
 # System-level change guards default to opt-out.
 CHANGE_SSH=${CHANGE_SSH:-false}
 CHANGE_POSTFIX_DOVECOT=${CHANGE_POSTFIX_DOVECOT:-false}
+CHANGE_MAIL_FIREWALL_FAIL2BAN=${CHANGE_MAIL_FIREWALL_FAIL2BAN:-false}
 CHANGE_UFW_FAIL2BAN=${CHANGE_UFW_FAIL2BAN:-false}
 CHANGE_PYTHON=${CHANGE_PYTHON:-false}
 CHANGE_LOCALE_TIMEZONE=${CHANGE_LOCALE_TIMEZONE:-false}
@@ -157,16 +158,47 @@ function skip_system_change() {
 	info "Skipping ${LABEL} because ${FLAG_NAME}=false."
 }
 
+function mail_services_managed_by_lemper() {
+	if [[ "${DO_INSTALL_POSTFIX:-n}" == y* || "${DO_INSTALL_POSTFIX:-n}" == Y* || "${DO_INSTALL_DOVECOT:-n}" == y* || "${DO_INSTALL_DOVECOT:-n}" == Y* ]]; then
+		return 0
+	fi
+
+	[[ "${INSTALL_MAILER:-false}" == true ]] && system_change_enabled "CHANGE_POSTFIX_DOVECOT"
+}
+
+function mail_security_integration_enabled() {
+	[[ "${CHANGE_MAIL_FIREWALL_FAIL2BAN:-false}" == true ]] || mail_services_managed_by_lemper
+}
+
+function ensure_python_venv_runtime() {
+	local CONTEXT_LABEL="${1:-this step}"
+
+	if command -v python >/dev/null 2>&1 && python -c 'import venv' >/dev/null 2>&1; then
+		return 0
+	elif command -v python3 >/dev/null 2>&1 && python3 -c 'import venv' >/dev/null 2>&1; then
+		return 0
+	fi
+
+	info "Installing Python runtime required for ${CONTEXT_LABEL}."
+	run apt-get install -q -y python3 python3-pip python3-venv
+
+	if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import venv' >/dev/null 2>&1; then
+		fail "No venv-capable Python interpreter is available for ${CONTEXT_LABEL}. Install python3-venv or set CHANGE_PYTHON=true to let LEMPer manage Python setup."
+	fi
+}
+
 function resolve_python_venv_bin() {
 	local CONTEXT_LABEL="${1:-this step}"
 	local PYTHON_BIN=""
+
+	ensure_python_venv_runtime "${CONTEXT_LABEL}"
 
 	if command -v python >/dev/null 2>&1 && python -c 'import venv' >/dev/null 2>&1; then
 		PYTHON_BIN="python"
 	elif command -v python3 >/dev/null 2>&1 && python3 -c 'import venv' >/dev/null 2>&1; then
 		PYTHON_BIN="python3"
 	else
-		fail "No venv-capable Python interpreter is available for ${CONTEXT_LABEL}. CHANGE_PYTHON=false prevents installer-managed Python setup. Set CHANGE_PYTHON=true or preinstall a Python interpreter with the venv module."
+		fail "No venv-capable Python interpreter is available for ${CONTEXT_LABEL}."
 	fi
 
 	echo "${PYTHON_BIN}"
