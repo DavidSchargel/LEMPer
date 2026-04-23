@@ -296,12 +296,6 @@ function optimize_php_fpm() {
         run cp -f "etc/php/${PHPv}/fpm/php.ini" "/etc/php/${PHPv}/fpm/"
     else
         if [[ "${DRYRUN}" != true ]]; then
-            if [[ "${ENVIRONMENT}" == prod* ]]; then
-                OVT="${OVT:-"0"}"
-            else
-                OVT="${OVT:-"1"}" # Opcache is revalidated every file changes, good for development.
-            fi
-
             cat >> "/etc/php/${PHPv}/fpm/php.ini" <<EOL
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -311,13 +305,15 @@ function optimize_php_fpm() {
 [opcache]
 opcache.enable=1
 opcache.enable_cli=0
-opcache.memory_consumption=512
-opcache.interned_strings_buffer=64
-opcache.max_accelerated_files=32531
+opcache.memory_consumption=256
+opcache.interned_strings_buffer=32
+opcache.max_accelerated_files=60000
 opcache.max_wasted_percentage=5
-opcache.validate_timestamps=${OVT}
-opcache.revalidate_freq=600
+opcache.validate_timestamps=0
+opcache.revalidate_freq=0
 opcache.save_comments=1
+opcache.jit=tracing
+opcache.jit_buffer_size=128M
 opcache.fast_shutdown=1
 opcache.error_log=/var/log/php/php${PHPv}-opcache_error.log
 EOL
@@ -461,15 +457,13 @@ listen.group = www-data
 listen.mode = 0660
 ;listen.allowed_clients = 127.1.0.1
 
-; Custom PHP-FPM optimization, adjust here to meet your specs.
-; Default value here is optimized for a single CPU with at least 1GB RAM.
+; Custom PHP-FPM optimization baseline for modern PHP applications.
 pm = dynamic
-pm.max_children = 30
-pm.start_servers = 5
-pm.min_spare_servers = 5
+pm.max_children = 100
+pm.start_servers = 20
+pm.min_spare_servers = 10
 pm.max_spare_servers = 20
-pm.process_idle_timeout = 30s
-pm.max_requests = 500
+pm.max_requests = 1000
 
 pm.status_path = /php-fpm_status
 ping.path = /php-fpm_ping
