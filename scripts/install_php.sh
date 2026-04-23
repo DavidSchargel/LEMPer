@@ -1097,6 +1097,18 @@ function init_php_install() {
     # Add Ondrej's PHP repository.
     add_php_repo
 
+    # Install the default PHP runtime first so LEMPer CLI can safely assume it exists.
+    if [[ -n $(command -v "php${DEFAULT_PHP_VERSION}") && -n $(command -v "php-fpm${DEFAULT_PHP_VERSION}") ]]; then
+        info "PHP ${DEFAULT_PHP_VERSION} and it's extensions already exists, installation skipped."
+    else
+        info "LEMPer requires PHP ${DEFAULT_PHP_VERSION} as default to run its administration tool."
+        echo "PHP ${DEFAULT_PHP_VERSION} now being installed..."
+
+        install_php "${DEFAULT_PHP_VERSION}"
+        install_php_loader "${DEFAULT_PHP_VERSION}" "${OPT_PHP_LOADER}"
+        restart_php_fpm "${DEFAULT_PHP_VERSION}"
+    fi
+
     # Install all selected PHP versions and extensions.
     for PHPv in "${SELECTED_PHP_VERSIONS[@]}"; do
         IS_PKG_AVAIL=$(apt-cache search "php${PHPv}" | grep -c "${PHPv}")
@@ -1114,16 +1126,6 @@ function init_php_install() {
             error "PHP ${PHPv} package is not available for your operating system."
         fi
     done
-
-    # Install default PHP version used by LEMPer.
-    if [[ -z $(command -v "php${DEFAULT_PHP_VERSION}") ]]; then
-        info "LEMPer requires PHP ${DEFAULT_PHP_VERSION} as default to run its administration tool."
-        echo "PHP ${DEFAULT_PHP_VERSION} now being installed..."
-
-        install_php "${DEFAULT_PHP_VERSION}"
-        install_php_loader "${DEFAULT_PHP_VERSION}" "${OPT_PHP_LOADER}"
-        restart_php_fpm "${DEFAULT_PHP_VERSION}"
-    fi
 
     # Install PHP composer.
     install_php_composer "${DEFAULT_PHP_VERSION}"
