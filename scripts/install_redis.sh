@@ -44,6 +44,70 @@ function add_redis_repo() {
 }
 
 ##
+# Return the Redis session save path for PHP.
+##
+function get_php_redis_session_save_path() {
+    local REDIS_SESSION_PATH="tcp://127.0.0.1:6379?database=1&prefix=PHPREDIS_SESSION:"
+
+    if [[ "${REDIS_REQUIRE_PASSWORD}" == true && -n "${REDIS_PASSWORD}" ]]; then
+        REDIS_SESSION_PATH="${REDIS_SESSION_PATH}&auth=${REDIS_PASSWORD}"
+    fi
+
+    echo "${REDIS_SESSION_PATH}"
+}
+
+##
+# Configure installed PHP-FPM pools to store sessions in Redis.
+##
+function configure_php_fpm_redis_sessions() {
+    local REDIS_SESSION_SAVE_PATH
+    REDIS_SESSION_SAVE_PATH=$(get_php_redis_session_save_path)
+    REDIS_SESSION_SAVE_PATH=${REDIS_SESSION_SAVE_PATH//&/\\&}
+
+    [[ ! -d /etc/php ]] && return 0
+
+    for PHP_FPM_DIR in /etc/php/*/fpm; do
+        [[ -d "${PHP_FPM_DIR}/pool.d" ]] || continue
+
+        local PHP_VERSION
+        PHP_VERSION=$(basename "$(dirname "${PHP_FPM_DIR}")")
+
+        if ! "php${PHP_VERSION}" -m | grep -q '^redis$'; then
+            continue
+        fi
+
+        for PHP_POOL_CONF in "${PHP_FPM_DIR}"/pool.d/*.conf; do
+            [[ -f "${PHP_POOL_CONF}" ]] || continue
+
+            if ! grep -q '^php_value\[session.save_handler\]' "${PHP_POOL_CONF}" && \
+               ! grep -q '^php_value\[session.save_path\]' "${PHP_POOL_CONF}"; then
+                continue
+            fi
+
+            if grep -q '^php_value\[session.save_handler\]' "${PHP_POOL_CONF}"; then
+                run sed -i 's|^php_value\[session.save_handler\].*|php_value[session.save_handler] = redis|g' "${PHP_POOL_CONF}"
+            else
+                cat >> "${PHP_POOL_CONF}" <<EOL
+php_value[session.save_handler] = redis
+EOL
+            fi
+
+            if grep -q '^php_value\[session.save_path\]' "${PHP_POOL_CONF}"; then
+                run sed -i "s|^php_value\\[session.save_path\\].*|php_value[session.save_path] = ${REDIS_SESSION_SAVE_PATH}|g" "${PHP_POOL_CONF}"
+            else
+                cat >> "${PHP_POOL_CONF}" <<EOL
+php_value[session.save_path] = ${REDIS_SESSION_SAVE_PATH}
+EOL
+            fi
+        done
+
+        if systemctl list-unit-files | grep -q "^php${PHP_VERSION}-fpm\\.service"; then
+            run systemctl restart "php${PHP_VERSION}-fpm.service"
+        fi
+    done
+}
+
+##
 # Initialize Redis installation.
 ##
 function init_redis_install {
@@ -213,6 +277,7 @@ EOL
 
         if [[ "${DRYRUN}" != true ]]; then
             if [[ $(pgrep -c redis-server) -gt 0 ]]; then
+                configure_php_fpm_redis_sessions
                 success "Redis server started successfully."
             else
                 info "Something went wrong with Redis installation."

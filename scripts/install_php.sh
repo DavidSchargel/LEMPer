@@ -90,7 +90,7 @@ function install_php() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     # Checking if PHP already installed.
@@ -109,7 +109,7 @@ function install_php() {
         read -r -a PHP_EXTS <<< "${PHP_EXTENSIONS}"
 
         PHP_EXTS+=("bcmath" "bz2" "cli" "common" "curl" "dev" "fpm" "gd" "gmp" "gnupg" \
-            "imap" "intl" "mbstring" "mysql" "opcache" "pcov" "pgsql" "pspell" "readline" \
+            "igbinary" "imap" "intl" "mbstring" "mysql" "opcache" "pcov" "pgsql" "pspell" "readline" \
             "ldap" "snmp" "soap" "sqlite3" "tidy" "tokenizer" "xml" "xmlrpc" "xsl" "yaml" "zip")
 
         # Add PHP extensions.
@@ -250,7 +250,7 @@ function restart_php_fpm() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     echo "Restarting PHP-FPM service..."
@@ -281,7 +281,7 @@ function optimize_php_fpm() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     echo "Optimizing PHP ${PHPv} & FPM configuration..."
@@ -537,7 +537,7 @@ function add_php_logrotate() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     if [[ -f "/etc/logrotate.d/php${PHPv}-fpm" ]]; then
@@ -571,7 +571,7 @@ function enable_php_memcached() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     # Enable PHP memcached module.
@@ -613,7 +613,7 @@ function enable_php_mongodb() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     PHP_LIB_DIR=$("php${PHPv}" -i | grep "extension_dir" | awk '{print $3}')
@@ -657,7 +657,7 @@ function enable_php_redis() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     PHP_LIB_DIR=$("php${PHPv}" -i | grep "extension_dir" | awk '{print $3}')
@@ -701,7 +701,7 @@ function install_php_composer() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     # Checking if php composer already installed.
@@ -795,7 +795,7 @@ function enable_ioncube_loader() {
     # PHP version.
     local PHPv="${1}"
     if [ -z "${PHPv}" ]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     echo "Enable ionCube loader for PHP ${PHPv}."
@@ -866,7 +866,7 @@ function enable_sourceguardian_loader() {
     # PHP version.
     local PHPv="${1}"
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     echo "Enable SourceGuardian loader for PHP ${PHPv}."
@@ -903,7 +903,7 @@ function install_php_loader() {
     local SELECTED_PHP_LOADER="${2}"
 
     if [[ -z "${PHPv}" ]]; then
-        PHPv=${DEFAULT_PHP_VERSION:-"8.3"}
+        PHPv=${DEFAULT_PHP_VERSION:-"8.4"}
     fi
 
     if [[ -z "${SELECTED_PHP_LOADER}" ]]; then

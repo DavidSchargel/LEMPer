@@ -22,6 +22,16 @@ Current defaults are intentionally conservative and assume a fresh install may a
 
 - SSH hardening, firewall/Fail2ban, Postfix/Dovecot management, Python version management, locale/timezone changes, hostname changes, swap creation, and kernel tuning are skipped unless explicitly enabled. System-level mutations are opt-in via `CHANGE_*` flags.
 
+## Minimal modern app baseline
+
+The default baseline is now aligned to a modern PHP app stack:
+
+- **Nginx:** stable branch, intended for **1.24+**, with HTTP/2 on SSL vhosts.
+- **PHP:** **PHP 8.4 FPM** by default.
+- **PHP extensions:** baseline includes `pdo_mysql` (via `php*-mysql`), `mbstring`, `curl`, `gd`, `xml`, `zip`, `intl`, `bcmath`, `redis`, `igbinary`, and `opcache`.
+- **Database:** **MariaDB 11.4+** by default, with generated InnoDB tuning aimed at high buffer-pool usage on dedicated app hosts.
+- **Redis:** stable Redis repository install, used by default for PHP session storage once Redis is installed.
+
 ### Default user: www-user
 
 The default user is set to `www-user` instead of `lemper`.
