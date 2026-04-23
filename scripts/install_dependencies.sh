@@ -51,12 +51,6 @@ if [[ ! -d /root/.gnupg ]]; then
     run mkdir /root/.gnupg
 fi
 
-# Install minimal Python venv runtime for Certbot,
-# even when full Python management is disabled.
-if [[ "${INSTALL_CERTBOT}" == true ]]; then
-    ensure_python_venv_runtime "Certbot"
-fi
-
 ##
 # Install Python custom version
 ##

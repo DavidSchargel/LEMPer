@@ -182,6 +182,10 @@ function ensure_python_venv_runtime() {
 	info "Installing Python runtime required for ${CONTEXT_LABEL}."
 	run apt-get install -q -y python3 python3-pip python3-venv
 
+	if [[ "${DRYRUN}" == true ]]; then
+		return 0
+	fi
+
 	if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import venv' >/dev/null 2>&1; then
 		fail "No venv-capable Python interpreter is available for ${CONTEXT_LABEL}. Install python3-venv or set CHANGE_PYTHON=true to let LEMPer manage Python setup."
 	fi
