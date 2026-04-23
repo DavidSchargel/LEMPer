@@ -68,7 +68,9 @@ function configure_nginx_directories() {
         [[ ! -d /etc/nginx/streams-enabled ]] && run mkdir -p /etc/nginx/streams-enabled
 
         # Append stream config to nginx.conf
-        if ! grep -q "streams-enabled" /etc/nginx/nginx.conf; then
+        if [[ "${DRYRUN:-false}" == true ]]; then
+            info "Skipping nginx.conf stream include append in dry run mode."
+        elif ! grep -q "streams-enabled" /etc/nginx/nginx.conf; then
             cat >> /etc/nginx/nginx.conf <<EOL
 
 stream {
@@ -167,7 +169,7 @@ function generate_dh_params() {
     if [[ ! -f "/etc/nginx/ssl/dhparam-${DH_LENGTH}.pem" ]]; then
         echo "Generating DH parameters (${DH_LENGTH} bits)..."
 
-        [[ ! -d /etc/nginx/ssl ]] && mkdir -p /etc/nginx/ssl
+        [[ ! -d /etc/nginx/ssl ]] && run mkdir -p /etc/nginx/ssl
         run openssl dhparam -out "/etc/nginx/ssl/dhparam-${DH_LENGTH}.pem" "${DH_LENGTH}"
     fi
 }
@@ -291,6 +293,11 @@ function add_nginx_logrotate() {
     echo "Configuring Nginx logrotate..."
 
     [[ -f /etc/logrotate.d/nginx ]] && run rm -f /etc/logrotate.d/nginx
+
+    if [[ "${DRYRUN:-false}" == true ]]; then
+        info "Skipping nginx logrotate file write in dry run mode."
+        return 0
+    fi
 
     cat > /etc/logrotate.d/nginx <<'EOL'
 /var/log/nginx/*.log /home/*/logs/nginx/*_log {
